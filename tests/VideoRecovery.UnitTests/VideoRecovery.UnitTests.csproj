@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\VideoRecovery.Core\VideoRecovery.Core.csproj" />
+    <ProjectReference Include="..\..\src\VideoRecovery.Analysis\VideoRecovery.Analysis.csproj" />
     <ProjectReference Include="..\..\src\VideoRecovery.Recovery\VideoRecovery.Recovery.csproj" />
     <ProjectReference Include="..\..\src\VideoRecovery.Infrastructure\VideoRecovery.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\VideoRecovery.App\VideoRecovery.App.csproj" />

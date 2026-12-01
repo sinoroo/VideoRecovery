@@ -56,17 +56,44 @@ public sealed class CorruptionDetector : ICorruptionDetector
         }
 
         // 2) 디코드 오류 구간 → DecodeError + CorruptedFrame.
-        foreach (var seg in health.DecodeSegments.Where(s => s.IsError))
+        if (health.DamagedRanges.Count > 0)
         {
-            types |= CorruptionType.DecodeError | CorruptionType.CorruptedFrame;
-            findings.Add(new CorruptionFinding
+            // 무결성 스캔 기반: 시각 정보가 있는 정밀 구간(다음 키프레임까지 전파 포함).
+            foreach (var range in health.DamagedRanges)
             {
-                Type = CorruptionType.DecodeError,
-                StartFrame = seg.StartFrame,
-                EndFrame = seg.EndFrame,
-                Confidence = 0.85,
-                Detail = seg.Detail ?? "디코드 오류 구간"
-            });
+                var type = range.ErrorFrames > 0 ? CorruptionType.DecodeError : CorruptionType.MissingFrame;
+                types |= CorruptionType.CorruptedFrame | type;
+                if (range.MissingFrames > 0)
+                {
+                    types |= CorruptionType.MissingFrame;
+                }
+
+                findings.Add(new CorruptionFinding
+                {
+                    Type = type,
+                    StartFrame = range.StartFrame,
+                    EndFrame = range.EndFrame,
+                    StartSeconds = range.StartSeconds,
+                    EndSeconds = range.EndSeconds,
+                    Confidence = 0.9,
+                    Detail = $"오류 {range.ErrorFrames}, 누락 {range.MissingFrames}, 전파 포함 {range.FrameLength}프레임 — {range.Detail}"
+                });
+            }
+        }
+        else
+        {
+            foreach (var seg in health.DecodeSegments.Where(s => s.IsError))
+            {
+                types |= CorruptionType.DecodeError | CorruptionType.CorruptedFrame;
+                findings.Add(new CorruptionFinding
+                {
+                    Type = CorruptionType.DecodeError,
+                    StartFrame = seg.StartFrame,
+                    EndFrame = seg.EndFrame,
+                    Confidence = 0.85,
+                    Detail = seg.Detail ?? "디코드 오류 구간"
+                });
+            }
         }
 
         // 3) 프레임 이상(급변/중복 등) → CorruptedFrame.
@@ -98,6 +125,9 @@ public sealed class CorruptionDetector : ICorruptionDetector
             FullPath = health.FullPath,
             Types = types,
             Findings = findings,
+            DamagedRanges = health.DamagedRanges,
+            Fps = health.Metadata?.PrimaryVideo?.Fps ?? 0,
+            TotalFrames = health.FrameIntegrity?.Frames.Count ?? health.Metadata?.FrameCount ?? 0,
             Severity = severity
         };
     }
@@ -116,7 +146,7 @@ public sealed class CorruptionDetector : ICorruptionDetector
         }
 
         var errorFrames = health.ErrorFrameCount;
-        var total = health.Metadata?.FrameCount ?? 0;
+        var total = health.FrameIntegrity?.Frames.Count ?? health.Metadata?.FrameCount ?? 0;
 
         if (total > 0)
         {

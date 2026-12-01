@@ -16,6 +16,7 @@ public sealed class HealthAnalyzer : IHealthAnalyzer
     private readonly IFrameAnalyzer _frameAnalyzer;
     private readonly IAudioAnalyzer _audioAnalyzer;
     private readonly IFFmpegService _ffmpeg;
+    private readonly IFFprobeService _ffprobe;
     private readonly ILogger<HealthAnalyzer> _logger;
 
     public HealthAnalyzer(
@@ -23,12 +24,14 @@ public sealed class HealthAnalyzer : IHealthAnalyzer
         IFrameAnalyzer frameAnalyzer,
         IAudioAnalyzer audioAnalyzer,
         IFFmpegService ffmpeg,
+        IFFprobeService ffprobe,
         ILogger<HealthAnalyzer> logger)
     {
         _videoAnalyzer = videoAnalyzer;
         _frameAnalyzer = frameAnalyzer;
         _audioAnalyzer = audioAnalyzer;
         _ffmpeg = ffmpeg;
+        _ffprobe = ffprobe;
         _logger = logger;
     }
 
@@ -52,30 +55,84 @@ public sealed class HealthAnalyzer : IHealthAnalyzer
 
         var fps = metadata.PrimaryVideo?.Fps ?? 0;
 
-        var decodeErrors = await _ffmpeg.DecodeTestAsync(path, cancellationToken).ConfigureAwait(false);
-        var segments = BuildSegments(decodeErrors, metadata.FrameCount, fps);
+        // 1차: 프레임 무결성 스캔(오류를 정확한 프레임에 매핑) + GOP 손상 전파.
+        var integrity = await _ffprobe.ScanFrameIntegrityAsync(path, cancellationToken).ConfigureAwait(false);
 
-        var frameAnalysis = await _frameAnalyzer.AnalyzeAsync(path, cancellationToken).ConfigureAwait(false);
+        IReadOnlyList<DecodeSegment> segments;
+        IReadOnlyList<DamagedRange> damaged;
+        FrameAnalysisResult frameAnalysis;
+        long totalFrames = metadata.FrameCount;
+
+        if (integrity.Available)
+        {
+            damaged = GopDamageCalculator.Compute(integrity);
+            totalFrames = integrity.Frames.Count;
+            segments = BuildSegments(damaged, totalFrames);
+            frameAnalysis = _frameAnalyzer.FromIntegrity(integrity, damaged);
+        }
+        else
+        {
+            // 폴백: ffmpeg 디코드 테스트(프레임 위치 정밀도 낮음).
+            _logger.LogWarning("무결성 스캔 불가, 디코드 테스트로 대체: {Path} — {Error}", path, integrity.Error);
+            var decodeErrors = await _ffmpeg.DecodeTestAsync(path, cancellationToken).ConfigureAwait(false);
+            damaged = Array.Empty<DamagedRange>();
+            segments = BuildSegments(decodeErrors, metadata.FrameCount, fps);
+            frameAnalysis = new FrameAnalysisResult { FullPath = path };
+        }
+
         var avSync = await _audioAnalyzer.MeasureAvSyncAsync(metadata, cancellationToken).ConfigureAwait(false);
 
-        var severity = ComputeSeverity(segments, metadata.FrameCount);
+        var severity = ComputeSeverity(segments, totalFrames);
 
         var report = new HealthReport
         {
             FullPath = path,
             Metadata = metadata,
             DecodeSegments = segments,
+            FrameIntegrity = integrity.Available ? integrity : null,
+            DamagedRanges = damaged,
             FrameAnalysis = frameAnalysis,
             AvSyncOffsetSeconds = avSync,
             Severity = severity,
-            Summary = BuildSummary(metadata, segments, severity)
+            Summary = BuildSummary(metadata, segments, damaged, integrity, severity)
         };
 
         _logger.LogInformation(
-            "건강 분석 완료: {Path} — 심각도 {Severity}, 오류구간 {Errors}",
-            path, severity, report.ErrorSegmentCount);
+            "건강 분석 완료: {Path} — 심각도 {Severity}, 오류구간 {Errors}, 손상 프레임 {Frames}",
+            path, severity, report.ErrorSegmentCount, report.ErrorFrameCount);
 
         return report;
+    }
+
+    /// <summary>손상 구간(전파 포함)을 정상/오류 연속 구간으로 변환한다.</summary>
+    private static IReadOnlyList<DecodeSegment> BuildSegments(IReadOnlyList<DamagedRange> damaged, long frameCount)
+    {
+        var segments = new List<DecodeSegment>();
+        long cursor = 0;
+
+        foreach (var range in damaged.OrderBy(r => r.StartFrame))
+        {
+            if (range.StartFrame > cursor)
+            {
+                segments.Add(new DecodeSegment { StartFrame = cursor, EndFrame = range.StartFrame - 1, IsError = false });
+            }
+
+            segments.Add(new DecodeSegment
+            {
+                StartFrame = range.StartFrame,
+                EndFrame = range.EndFrame,
+                IsError = true,
+                Detail = range.Detail ?? "Decode Error"
+            });
+            cursor = range.EndFrame + 1;
+        }
+
+        if (frameCount > 0 && cursor < frameCount)
+        {
+            segments.Add(new DecodeSegment { StartFrame = cursor, EndFrame = frameCount - 1, IsError = false });
+        }
+
+        return segments;
     }
 
     /// <summary>디코드 오류 목록을 정상/오류 연속 구간으로 변환한다.</summary>
@@ -164,11 +221,27 @@ public sealed class HealthAnalyzer : IHealthAnalyzer
     }
 
     private static string BuildSummary(
-        VideoMetadata metadata, IReadOnlyList<DecodeSegment> segments, HealthSeverity severity)
+        VideoMetadata metadata,
+        IReadOnlyList<DecodeSegment> segments,
+        IReadOnlyList<DamagedRange> damaged,
+        FrameIntegrityMap integrity,
+        HealthSeverity severity)
     {
         var errorCount = segments.Count(s => s.IsError);
         var video = metadata.PrimaryVideo;
         var res = video is not null ? $"{video.Width}x{video.Height}@{video.Fps:0.##}fps" : "N/A";
-        return $"{res}, {metadata.Duration:hh\\:mm\\:ss}, 오류구간 {errorCount}개, 심각도 {severity}";
+        var text = $"{res}, {metadata.Duration:hh\\:mm\\:ss}, 오류구간 {errorCount}개, 심각도 {severity}";
+
+        if (damaged.Count > 0)
+        {
+            var total = damaged.Sum(r => r.FrameLength);
+            var list = string.Join(", ", damaged.Take(5).Select(r =>
+                $"{r.StartSeconds:0.00}s~{r.EndSeconds:0.00}s(#{r.StartFrame}~{r.EndFrame})"));
+            var more = damaged.Count > 5 ? $" 외 {damaged.Count - 5}개" : string.Empty;
+            text += $"\n화면 손상 {total}프레임(디코드 오류 {integrity.ErrorFrameCount}, 누락 {integrity.MissingFrameCount}, " +
+                    $"나머지는 다음 키프레임까지 전파): {list}{more}";
+        }
+
+        return text;
     }
 }

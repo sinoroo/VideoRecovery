@@ -14,6 +14,12 @@ public sealed class CorruptionFinding
     /// <summary>영향 받은 끝 프레임(알 수 없으면 null).</summary>
     public long? EndFrame { get; init; }
 
+    /// <summary>영향 받은 시작 시각(초, 알 수 없으면 null).</summary>
+    public double? StartSeconds { get; init; }
+
+    /// <summary>영향 받은 끝 시각(초, 알 수 없으면 null).</summary>
+    public double? EndSeconds { get; init; }
+
     /// <summary>분류 신뢰도(0.0 ~ 1.0).</summary>
     public double Confidence { get; init; }
 

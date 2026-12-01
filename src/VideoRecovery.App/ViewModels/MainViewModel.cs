@@ -241,9 +241,11 @@ public partial class MainViewModel : ObservableObject
                 .ExecuteAsync(row.Result.File.FullPath, before, corruption, plan, cancellationToken)
                 .ConfigureAwait(true);
 
-            row.RecoveryStatus = outcome.Succeeded ? "성공" : "실패";
+            row.RecoveryStatus = ToRecoveryStatus(outcome);
             row.RecoveredPath = outcome.RecoveredPath ?? string.Empty;
-            row.RecoveryDetail = outcome.Summary;
+            row.RecoveryDetail = outcome.Attempts.Count > 0
+                ? $"{outcome.Summary}\n\n시도 기록:\n{string.Join("\n", outcome.Attempts)}"
+                : outcome.Summary;
             _logger.LogInformation("복구 결과: {File} — {Summary}", row.FileName, outcome.Summary);
 
             if (ReferenceEquals(row, SelectedRow))
@@ -266,6 +268,23 @@ public partial class MainViewModel : ObservableObject
             _logger.LogError(ex, "복구 중 오류: {File}", row.FileName);
             return false;
         }
+    }
+
+    /// <summary>복구 결과를 원본 대비 검증 결과까지 반영한 상태 문자열로 변환한다.</summary>
+    private static string ToRecoveryStatus(Core.Models.RecoveryOutcome outcome)
+    {
+        if (!outcome.Succeeded)
+        {
+            return "실패";
+        }
+
+        return outcome.Validation switch
+        {
+            null => "성공",
+            { FullyRepaired: true } => "성공",
+            { Improved: true } => "부분 개선",
+            _ => "개선 안 됨"
+        };
     }
 
     [RelayCommand(CanExecute = nameof(CanSaveRecovered))]

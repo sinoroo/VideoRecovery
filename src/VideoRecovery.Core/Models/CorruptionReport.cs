@@ -18,6 +18,17 @@ public sealed class CorruptionReport
     public IReadOnlyList<CorruptionFinding> Findings { get; init; }
         = Array.Empty<CorruptionFinding>();
 
+    /// <summary>
+    /// 시각적 손상 구간(복구 단계가 교체/은닉할 대상). 분석기가 구간을 산출하지 못했으면 비어 있다.
+    /// </summary>
+    public IReadOnlyList<DamagedRange> DamagedRanges { get; init; } = Array.Empty<DamagedRange>();
+
+    /// <summary>원본 영상 fps(구간 경계 계산/CFR 출력에 사용, 알 수 없으면 0).</summary>
+    public double Fps { get; init; }
+
+    /// <summary>원본 영상 전체 프레임 슬롯 수(알 수 없으면 0).</summary>
+    public long TotalFrames { get; init; }
+
     /// <summary>종합 심각도.</summary>
     public HealthSeverity Severity { get; init; } = HealthSeverity.Healthy;
 

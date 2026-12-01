@@ -67,6 +67,13 @@ TimeoutMinutes=30
 
 결과 그리드: 파일명 · 크기 · 심각도 · 손상 유형 · 복구 가능성 · 추천 방법 · Reference. 행 선택 시 상세 패널 표시.
 
+### 프레임 손상 탐지/복구/검증 방식
+
+- **프레임 무결성 스캔**: `ffprobe -threads 1 -show_log 16 -show_packets -show_frames`로 디코더 오류를 정확한 프레임에 매핑하고, 프레임을 만들지 못한 패킷(누락)을 찾는다.
+- **GOP 손상 전파**: P/B 프레임은 손상된 참조 화면을 이어받으므로, 오류/누락 프레임부터 **다음 키프레임 직전까지**를 손상 구간(`DamagedRange`)으로 본다.
+- **Frame 복구**: 손상 구간 프레임을 제거하고 직전 정상 프레임을 유지(`select` + `fps`)하여 재인코딩한다. 길이/A-V 동기는 유지된다.
+- **검증**: 디코드 오류 수뿐 아니라 원본 손상 구간과 복구본을 프레임별 PSNR로 비교한다. 원본의 깨진 화면이 그대로 남아 있으면(재인코딩 수준의 유사도) "개선 안 됨"으로 판정하고 원인/개선 방안을 표시한다.
+
 ## 개발 단계 로드맵 (요구사항 14장)
 
 | Phase | 내용 | 상태 |
@@ -84,7 +91,7 @@ dotnet test tests/VideoRecovery.UnitTests/VideoRecovery.UnitTests.csproj   # xUn
 dotnet test tests/VideoRecovery.UiTests/VideoRecovery.UiTests.csproj        # FlaUI(UIA3), 데스크톱 세션 필요
 ```
 
-- **Unit**: `RecoveryPlanner`, `RecoveryExecutor`, `FrameRecovery`, `RecoveryValidator`, `MainViewModel`, `DiagnosisRowViewModel`.
+- **Unit**: `RecoveryPlanner`, `RecoveryExecutor`, `FrameRecovery`, `RecoveryValidator`, `GopDamageCalculator`, `FrameIntegrityParser`, `FFmpegFilters`, `MainViewModel`, `DiagnosisRowViewModel`.
 - **UI(FlaUI)**: 메인 윈도우 로드, 핵심 컨트롤 존재(AutomationId), 폴더 입력 시 분석 버튼 활성화, 복구 버튼 초기 비활성. 스크린샷은 `ui-artifacts/`에 저장.
 
 ## Harness Agent ↔ 인터페이스 매핑 (요구사항 16장)

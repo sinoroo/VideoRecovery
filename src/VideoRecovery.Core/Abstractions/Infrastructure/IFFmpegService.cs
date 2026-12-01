@@ -44,4 +44,27 @@ public interface IFFmpegService
     /// </summary>
     Task<bool> ReencodeDropCorruptAsync(
         string inputPath, string outputPath, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 지정한 손상 구간의 프레임을 제거하고 직전 정상 프레임을 유지(freeze)하여 같은 시간 슬롯을
+    /// 채운 뒤 재인코딩한다. 영상 길이와 A/V 동기는 유지된다. 원본은 변경하지 않는다.
+    /// </summary>
+    /// <param name="inputPath">원본 경로.</param>
+    /// <param name="outputPath">출력 경로(작업 영역).</param>
+    /// <param name="ranges">교체할 손상 구간.</param>
+    /// <param name="fps">출력 CFR 프레임레이트.</param>
+    /// <param name="cancellationToken">취소 토큰.</param>
+    Task<bool> ReencodeReplaceRangesAsync(
+        string inputPath,
+        string outputPath,
+        IReadOnlyList<DamagedRange> ranges,
+        double fps,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 기준 영상과 후보 영상을 시각 정렬하여 프레임별 PSNR을 계산한다(복구 전/후 비교).
+    /// 비교할 수 없으면(해상도 불일치, ffmpeg 미설치 등) 빈 목록을 반환한다.
+    /// </summary>
+    Task<IReadOnlyList<FrameSimilarity>> CompareFramesAsync(
+        string referencePath, string candidatePath, CancellationToken cancellationToken = default);
 }

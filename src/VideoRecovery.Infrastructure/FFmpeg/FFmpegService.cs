@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
 using VideoRecovery.Core.Abstractions.Infrastructure;
+using VideoRecovery.Core.Models;
 
 namespace VideoRecovery.Infrastructure.FFmpeg;
 
@@ -24,7 +25,8 @@ public sealed partial class FFmpegService : IFFmpegService
         string path, CancellationToken cancellationToken = default)
     {
         // 전체 영상을 디코딩만 하고 출력은 버린다(-f null -). 오류는 stderr에 기록된다.
-        var args = $"-v error -hide_banner -xerror -i \"{path}\" -f null -";
+        // -xerror를 쓰면 첫 오류에서 중단되어 이후 손상을 놓치므로 끝까지 디코딩한다.
+        var args = $"-v error -hide_banner -i \"{path}\" -f null -";
 
         var result = await ProcessRunner
             .RunAsync(_options.FFmpegPath, args, _options.Timeout, cancellationToken)
@@ -107,6 +109,74 @@ public sealed partial class FFmpegService : IFFmpegService
             .ConfigureAwait(false);
 
         return result.Started && result.ExitCode == 0 && File.Exists(outputPath);
+    }
+
+    public async Task<bool> ReencodeReplaceRangesAsync(
+        string inputPath,
+        string outputPath,
+        IReadOnlyList<DamagedRange> ranges,
+        double fps,
+        CancellationToken cancellationToken = default)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
+
+        // 손상 구간 프레임 제거 + fps 필터로 직전 정상 프레임 반복(freeze) → 길이/A-V 동기 유지.
+        // 오류 은닉으로 번진 화면이 재인코딩되어 "정상 파일처럼" 굳어지는 것을 막는다.
+        var filter = FFmpegFilters.BuildReplaceRangesFilter(ranges, fps);
+        var args =
+            $"-v error -hide_banner -err_detect ignore_err " +
+            $"-fflags +discardcorrupt+genpts -i \"{inputPath}\" " +
+            $"-map 0:v:0 -map 0:a:0? " +
+            $"-vf \"{filter}\" " +
+            $"-c:v libx264 -preset veryfast -crf 18 -pix_fmt yuv420p " +
+            $"-c:a aac -b:a 160k " +
+            $"-movflags +faststart -y \"{outputPath}\"";
+
+        _logger.LogInformation("손상 구간 교체 재인코딩: {Input} — 필터 {Filter}", inputPath, filter);
+
+        var result = await ProcessRunner
+            .RunAsync(_options.FFmpegPath, args, _options.Timeout, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (result.Started && result.ExitCode != 0)
+        {
+            _logger.LogWarning("손상 구간 교체 실패({Code}): {Error}", result.ExitCode, result.StandardError.Trim());
+        }
+
+        return result.Started && result.ExitCode == 0 && File.Exists(outputPath);
+    }
+
+    public async Task<IReadOnlyList<FrameSimilarity>> CompareFramesAsync(
+        string referencePath, string candidatePath, CancellationToken cancellationToken = default)
+    {
+        var stats = Path.Combine(Path.GetTempPath(), $"vr_psnr_{Guid.NewGuid():N}.txt");
+        try
+        {
+            // 후보(0) vs 기준(1)을 타임스탬프로 정렬(framesync)하여 프레임별 PSNR을 파일로 기록.
+            var lavfi =
+                "[0:v][1:v]psnr,metadata=print:key=lavfi.psnr.psnr_avg:" +
+                $"file='{FFmpegFilters.EscapeFilterPath(stats)}'";
+            var args =
+                $"-v error -hide_banner -i \"{candidatePath}\" -i \"{referencePath}\" " +
+                $"-lavfi \"{lavfi}\" -an -f null -";
+
+            var result = await ProcessRunner
+                .RunAsync(_options.FFmpegPath, args, _options.Timeout, cancellationToken)
+                .ConfigureAwait(false);
+
+            if (!result.Started || !File.Exists(stats))
+            {
+                _logger.LogWarning("프레임 비교 실패: {Error}", result.StandardError.Trim());
+                return Array.Empty<FrameSimilarity>();
+            }
+
+            var text = await File.ReadAllTextAsync(stats, cancellationToken).ConfigureAwait(false);
+            return FFmpegFilters.ParsePsnrMetadata(text);
+        }
+        finally
+        {
+            TryDelete(stats);
+        }
     }
 
     /// <summary>ffmpeg stderr에서 디코드 오류 라인을 추출한다.</summary>

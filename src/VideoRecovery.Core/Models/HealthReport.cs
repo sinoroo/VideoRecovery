@@ -18,6 +18,14 @@ public sealed class HealthReport
     public IReadOnlyList<DecodeSegment> DecodeSegments { get; init; }
         = Array.Empty<DecodeSegment>();
 
+    /// <summary>프레임 단위 디코드 무결성 지도(스캔 실패 시 null).</summary>
+    public FrameIntegrityMap? FrameIntegrity { get; init; }
+
+    /// <summary>
+    /// 시각적 손상 구간(디코드 오류/누락 프레임 → 다음 키프레임 직전까지 전파).
+    /// </summary>
+    public IReadOnlyList<DamagedRange> DamagedRanges { get; init; } = Array.Empty<DamagedRange>();
+
     /// <summary>프레임 이상 탐지 결과.</summary>
     public FrameAnalysisResult? FrameAnalysis { get; init; }
 
@@ -33,6 +41,12 @@ public sealed class HealthReport
     /// <summary>오류 구간 개수.</summary>
     public int ErrorSegmentCount => DecodeSegments.Count(s => s.IsError);
 
-    /// <summary>오류 프레임 총 개수.</summary>
+    /// <summary>오류 프레임 총 개수(손상 전파 구간 포함).</summary>
     public long ErrorFrameCount => DecodeSegments.Where(s => s.IsError).Sum(s => s.FrameLength);
+
+    /// <summary>디코더가 직접 오류를 보고한 프레임 수(전파 제외). 무결성 스캔이 없으면 0.</summary>
+    public int DirectErrorFrameCount => FrameIntegrity?.ErrorFrameCount ?? 0;
+
+    /// <summary>디코더가 출력하지 못한 누락 프레임 수. 무결성 스캔이 없으면 0.</summary>
+    public int MissingFrameCount => FrameIntegrity?.MissingFrameCount ?? 0;
 }

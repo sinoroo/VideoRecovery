@@ -238,8 +238,9 @@
                                     </Button>
                                 </StackPanel>
 
-                                <TextBlock Text="복구 상세" Opacity="0.6" Margin="0,8,0,0" />
-                                <TextBlock Text="{Binding SelectedRow.RecoveryDetail}" TextWrapping="Wrap" />
+                                <TextBlock Text="복구 상세 (원본 대비 검증)" Opacity="0.6" Margin="0,8,0,0" />
+                                <TextBlock Text="{Binding SelectedRow.RecoveryDetail}" TextWrapping="Wrap"
+                                           AutomationProperties.AutomationId="DetailRecoveryDetail" />
                             </StackPanel>
 
                             <TextBlock Text="행을 선택하면 상세 정보가 표시됩니다."

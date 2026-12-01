@@ -84,13 +84,22 @@ public sealed class RecoveryExecutor : IRecoveryExecutor
 
                 attempts.Add(
                     $"[{step.Level}] 성공 (신뢰도 {result.Confidence:P0}) — " +
-                    $"재생가능={validation.Playable}, 개선={validation.ImprovementScore:P0}");
+                    $"재생가능={validation.Playable}, 개선={validation.ImprovementScore:P0}" +
+                    (validation.DamagedFramesChecked > 0
+                        ? $", 화면 잔존 손상 {validation.ResidualDamagedFrames}/{validation.DamagedFramesChecked}"
+                        : string.Empty));
 
-                bestResult = result;
-                bestValidation = validation;
+                // 더 나은(개선 점수가 높은) 결과만 채택한다. 동점이면 먼저 시도한 안전한 레벨 유지.
+                if (bestValidation is null
+                    || bestResult is not { Succeeded: true }
+                    || validation.ImprovementScore > bestValidation.ImprovementScore)
+                {
+                    bestResult = result;
+                    bestValidation = validation;
+                }
 
-                // 재생 가능하고 추가 오류가 없으면 더 공격적인 단계를 시도하지 않는다.
-                if (validation.Playable && validation.FullyDecodable)
+                // 손상 화면이 남지 않고 모두 디코딩되면 더 공격적인 단계를 시도하지 않는다.
+                if (validation.FullyRepaired)
                 {
                     break;
                 }
@@ -139,8 +148,17 @@ public sealed class RecoveryExecutor : IRecoveryExecutor
         var method = result.AppliedLevel.ToString();
         if (validation is not null)
         {
-            return $"{method} 복구 성공 — 재생가능={(validation.Playable ? "예" : "아니오")}, " +
-                   $"개선 {validation.ImprovementScore:P0}";
+            var verdict = validation.FullyRepaired
+                ? "복구 성공"
+                : validation.Improved ? "부분 개선" : "개선 안 됨";
+            var text = $"{method} {verdict} — 재생가능={(validation.Playable ? "예" : "아니오")}, " +
+                       $"개선 {validation.ImprovementScore:P0}\n{validation.Summary}";
+            if (validation.Diagnosis.Count > 0)
+            {
+                text += "\n- " + string.Join("\n- ", validation.Diagnosis);
+            }
+
+            return text;
         }
 
         return $"{method} 복구 성공";

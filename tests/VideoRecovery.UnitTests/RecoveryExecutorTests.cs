@@ -171,4 +171,56 @@ public sealed class RecoveryExecutorTests
             It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CorruptionReport>(),
             It.IsAny<ReferenceCandidate?>(), It.IsAny<CancellationToken>()), Times.Once);
     }
+
+    [Fact]
+    public async Task ExecuteAsync_LaterStepScoresLower_KeepsEarlierBetterResult()
+    {
+        // Arrange
+        var container = Strategy(RecoveryLevel.ContainerRecovery, TestData.RecoverySuccess(level: RecoveryLevel.ContainerRecovery));
+        var frame = Strategy(RecoveryLevel.FrameRecovery, TestData.RecoverySuccess(level: RecoveryLevel.FrameRecovery));
+        _validator.SetupSequence(v => v.ValidateAsync(It.IsAny<RecoveryResult>(), It.IsAny<HealthReport>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(TestData.Validation(playable: true, fullyDecodable: false, improvement: 0.7))
+            .ReturnsAsync(TestData.Validation(playable: true, fullyDecodable: false, improvement: 0.2));
+        var sut = CreateSut(container.Object, frame.Object);
+
+        // Act
+        var outcome = await sut.ExecuteAsync(
+            @"C:\videos\clip.mp4", TestData.Health(errorFrames: 10, severity: HealthSeverity.Moderate),
+            TestData.Corruption(), Plan(RecoveryLevel.ContainerRecovery, RecoveryLevel.FrameRecovery));
+
+        // Assert
+        outcome.Recovery!.AppliedLevel.Should().Be(RecoveryLevel.ContainerRecovery);
+        outcome.Validation!.ImprovementScore.Should().Be(0.7);
+        outcome.Summary.Should().Contain("부분 개선");
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_DecodableButDamageResidual_ContinuesToNextStep()
+    {
+        // Arrange — 재생/디코딩은 되지만 원본 손상 화면이 남은 결과는 완전 복구가 아니다.
+        var container = Strategy(RecoveryLevel.ContainerRecovery, TestData.RecoverySuccess(level: RecoveryLevel.ContainerRecovery));
+        var frame = Strategy(RecoveryLevel.FrameRecovery, TestData.RecoverySuccess(level: RecoveryLevel.FrameRecovery));
+        var residual = new ValidationResult
+        {
+            RecoveredPath = @"C:\ws\a.mp4",
+            Playable = true,
+            FullyDecodable = true,
+            DamagedFramesChecked = 22,
+            ResidualDamagedFrames = 22,
+            ImprovementScore = 0
+        };
+        _validator.SetupSequence(v => v.ValidateAsync(It.IsAny<RecoveryResult>(), It.IsAny<HealthReport>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(residual)
+            .ReturnsAsync(TestData.Validation(playable: true, fullyDecodable: true, improvement: 1.0));
+        var sut = CreateSut(container.Object, frame.Object);
+
+        // Act
+        var outcome = await sut.ExecuteAsync(
+            @"C:\videos\clip.mp4", TestData.Health(errorFrames: 22, severity: HealthSeverity.Moderate),
+            TestData.Corruption(), Plan(RecoveryLevel.ContainerRecovery, RecoveryLevel.FrameRecovery));
+
+        // Assert
+        outcome.Recovery!.AppliedLevel.Should().Be(RecoveryLevel.FrameRecovery);
+        outcome.Validation!.FullyRepaired.Should().BeTrue();
+    }
 }

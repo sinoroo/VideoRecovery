@@ -102,4 +102,16 @@ internal static class TestData
             Improved = improvement > 0,
             ImprovementScore = improvement
         };
+
+    /// <summary>30fps 기준 손상 구간.</summary>
+    public static DamagedRange Range(long start, long end, bool reachesEnd = false, double fps = 30)
+        => new()
+        {
+            StartFrame = start,
+            EndFrame = end,
+            StartSeconds = start / fps,
+            EndSeconds = end / fps,
+            ErrorFrames = 1,
+            ReachesEnd = reachesEnd
+        };
 }

@@ -64,6 +64,56 @@ public sealed class FFprobeService : IFFprobeService
         }
     }
 
+    public async Task<FrameIntegrityMap> ScanFrameIntegrityAsync(
+        string path, CancellationToken cancellationToken = default)
+    {
+        // 단일 스레드 디코딩(-threads 1)이어야 디코더 오류 로그가 정확히 해당 프레임에 첨부된다
+        // (프레임 스레딩 시 로그가 수 프레임 뒤로 밀림). -show_log 16: error 레벨 로그를 프레임별로 수집.
+        var args =
+            "-v error -hide_banner -threads 1 -show_log 16 -select_streams v:0 " +
+            "-show_format -show_packets -show_frames " +
+            "-show_entries \"format=start_time:packet=pts_time,dts_time,flags:" +
+            "frame=pts_time,best_effort_timestamp_time,key_frame:log=level,message\" " +
+            $"-of json \"{path}\"";
+
+        ProcessResult result;
+        try
+        {
+            result = await ProcessRunner
+                .RunAsync(_options.FFprobePath, args, _options.Timeout, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return FrameIntegrityMap.Unavailable(path, "ffprobe 무결성 스캔 시간 초과.");
+        }
+
+        if (!result.Started)
+        {
+            _logger.LogWarning("ffprobe not available: {Error}", result.StandardError);
+            return FrameIntegrityMap.Unavailable(path, "ffprobe를 찾을 수 없습니다.");
+        }
+
+        if (string.IsNullOrWhiteSpace(result.StandardOutput))
+        {
+            return FrameIntegrityMap.Unavailable(path, result.StandardError.Trim());
+        }
+
+        try
+        {
+            var map = FrameIntegrityParser.Parse(path, result.StandardOutput);
+            _logger.LogInformation(
+                "프레임 무결성 스캔: {Path} — 프레임 {Frames}, 오류 {Errors}, 누락 {Missing}",
+                path, map.Frames.Count, map.ErrorFrameCount, map.MissingFrameCount);
+            return map;
+        }
+        catch (JsonException ex)
+        {
+            _logger.LogWarning(ex, "ffprobe 무결성 JSON 파싱 실패: {Path}", path);
+            return FrameIntegrityMap.Unavailable(path, $"JSON 파싱 실패: {ex.Message}");
+        }
+    }
+
     private static VideoMetadata Failed(string path, string? error) => new()
     {
         FullPath = path,
