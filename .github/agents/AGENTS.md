@@ -6,14 +6,22 @@
 
 ```
 Planner ──▶ Architect ──▶ Developer ──▶ Reviewer ──▶ QA
-  요구      설계/인터페이스   구현/단위테스트   코드리뷰      UI/통합 검증
+ 요구/Phase    계약/파일목록    구현/단위테스트   diff 리뷰    Unit/FlaUI/E2E
    │           │              │              │            │
    ▼           ▼              ▼              ▼            ▼
 plan-*.md   design-*.md    impl-*.md      review-*.md   qa-*.md
 ```
 
 - 각 Agent는 **이전 단계의 handoff 파일만** 입력으로 읽는다(대화 히스토리 X).
-- 통과 못 하면 이전 Agent로 되돌린다(Reviewer 실패 → Developer, QA 실패 → Developer).
+- 통과 못 하면 되돌린다: Reviewer 반려 → Developer, QA FAIL → Developer, 설계 결함 → Architect.
+
+## 경로 선택
+
+| 작업 종류 | 경로 | 진입 프롬프트 |
+|-----------|------|---------------|
+| 신규 기능 / Phase 진행 | Planner → Architect → Developer → Reviewer → QA | `prompts/new-feature.prompt.md` |
+| 버그 수정(계약 변경 없음) | Developer → Reviewer → QA | `prompts/fix-bug.prompt.md` |
+| 버그 수정(인터페이스/모델 변경 필요) | Architect → Developer → Reviewer → QA | `prompts/fix-bug.prompt.md` |
 
 ## Agents
 
@@ -35,4 +43,4 @@ plan-*.md   design-*.md    impl-*.md      review-*.md   qa-*.md
 
 - Context Budget(`CAVEMAN.md` §1) 초과 금지.
 - Hard rules(`copilot-instructions.md` §3) 위반 금지.
-- 새 파일/템플릿은 `_TEMPLATE.agent.md`를 복제.
+- 새 Agent 지침은 `_TEMPLATE.agent.md`를 복제.

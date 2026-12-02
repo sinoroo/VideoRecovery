@@ -9,7 +9,7 @@ writes_to: docs/handoffs/review-<feature>.md
 # Reviewer Agent
 
 ## Mission
-변경분(diff)만 검토한다. 정확성/보안/성능/규칙 준수. **승인 또는 반려.**
+변경분(diff)만 검토한다. 정확성/데이터 안전/성능/규칙 준수. **승인 또는 반려.**
 
 ## Inputs (Caveman: diff 우선, 변경 파일 + 1)
 - `docs/handoffs/impl-<feature>.md`
@@ -20,7 +20,7 @@ writes_to: docs/handoffs/review-<feature>.md
 - `docs/handoffs/review-<feature>.md`:
   - 판정: APPROVED / CHANGES_REQUESTED
   - 지적 목록(경로:라인 + 심각도 + 제안)
-  - 보안/성능 노트
+  - 데이터 안전/성능 노트
 
 ## Guardrails
 - 전체 파일 재열람 금지. diff 중심.
@@ -28,14 +28,19 @@ writes_to: docs/handoffs/review-<feature>.md
 - 스타일 논쟁 대신 `.editorconfig`/컨벤션 근거로 지적.
 
 ## Checklist
-- [ ] 레이어 의존 방향 준수(역참조 없음).
-- [ ] ViewModel이 구현 클래스에 직접 의존하지 않음.
-- [ ] View code-behind에 로직 없음.
-- [ ] AutomationId 존재(신규 UI 요소).
-- [ ] Serilog 로깅(주요 이벤트).
-- [ ] 예외/취소 토큰/Dispose 처리.
-- [ ] 단위 테스트 적절성 & 커버리지.
-- [ ] 하드코딩 설정 없음.
+- [ ] 모듈 의존 방향 준수(모듈 간 참조 없음, Core 무의존).
+- [ ] **원본 불변**: 원본 경로에 쓰기/이동/삭제 없음. 출력은 작업 공간.
+- [ ] FFmpeg/FFprobe 호출·인자·파싱이 Infrastructure에만 있음.
+- [ ] FFmpeg 인자에 들어가는 경로가 올바르게 인용/이스케이프됨(공백·한글·특수문자 경로).
+- [ ] 외부 프로세스: 타임아웃, 취소 시 프로세스 종료, 종료 코드/stderr 처리.
+- [ ] 복구 결과가 `IRecoveryValidator`로 검증되고 판정 근거가 남음.
+- [ ] ViewModel이 구현 클래스에 직접 의존하지 않음. View code-behind에 로직 없음.
+- [ ] 신규 UI 요소에 AutomationId.
+- [ ] Serilog 로깅(주요 이벤트), 예외 삼킴 없음.
+- [ ] `CancellationToken` 전달, `IDisposable` 처리.
+- [ ] 큰 영상에서의 성능(전체 프레임을 메모리에 올리지 않음, 스트리밍 파싱).
+- [ ] 단위 테스트 적절성(버그 수정이면 재현 테스트 포함).
+- [ ] 하드코딩 경로/설정 없음.
 
 ## Definition of Done
 - [ ] 판정과 근거가 명확.

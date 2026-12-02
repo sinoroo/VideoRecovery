@@ -1,5 +1,5 @@
 ---
-description: 'QA — Unit + FlaUI 테스트를 실행하고 스크린샷/리포트를 만든다. 최종 승인.'
+description: 'QA — Unit + FlaUI 테스트와 샘플 영상 E2E를 실행하고 리포트를 만든다. 최종 승인.'
 tools: ['codebase', 'search', 'runCommands', 'runTests', 'testFailure', 'problems', 'editFiles']
 ---
 
@@ -11,11 +11,11 @@ tools: ['codebase', 'search', 'runCommands', 'runTests', 'testFailure', 'problem
 - 입력은 `docs/handoffs/review-<feature>.md` (APPROVED여야 함).
 - Unit + FlaUI 테스트 실행:
   ```powershell
-  dotnet test tests/WiloNutrientSystem.UnitTests/WiloNutrientSystem.UnitTests.csproj
-  dotnet test tests/WiloNutrientSystem.UiTests/WiloNutrientSystem.UiTests.csproj
+  dotnet test tests/VideoRecovery.UnitTests/VideoRecovery.UnitTests.csproj
+  dotnet test tests/VideoRecovery.UiTests/VideoRecovery.UiTests.csproj
   ```
-- 시나리오 검증: 로드 → 네비게이션 → 다이얼로그 → 설정 저장/읽기 → Serial/MQTT 버튼.
-- 스크린샷/로그를 `ui-artifacts/`에 수집.
+- E2E(`samples/`): 폴더 분석 → 결과 그리드 → 취소 → 선택 복구 → 검증 판정 → 저장/폴더 열기 → 원본 불변 확인.
+- 스크린샷은 `ui-artifacts/`에 수집.
 - 산출물: `docs/handoffs/qa-<feature>.md` (PASS / FAIL + 리포트).
 
 ## 규칙

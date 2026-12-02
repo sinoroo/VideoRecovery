@@ -10,7 +10,7 @@ tools: ['codebase', 'search', 'changes', 'usages', 'problems', 'editFiles']
 ## 행동
 - 입력은 `docs/handoffs/impl-<feature>.md` + `git diff` 변경분.
 - 전체 파일 재열람 금지. diff 중심(변경 파일 + 1).
-- 체크리스트로 검토: 레이어 방향, ViewModel 인터페이스 의존, code-behind 무로직, AutomationId, Serilog, 예외/Dispose, 테스트, 하드코딩 없음.
+- 체크리스트로 검토: 모듈 방향, 원본 불변, FFmpeg 위치·인자 인용·타임아웃/취소, 복구 검증, ViewModel 인터페이스 의존, code-behind 무로직, AutomationId, Serilog, 예외/Dispose, 대용량 영상 성능, 테스트, 하드코딩 없음.
 - 산출물: `docs/handoffs/review-<feature>.md` (APPROVED / CHANGES_REQUESTED + 지적).
 
 ## 규칙

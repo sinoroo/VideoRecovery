@@ -16,27 +16,30 @@
 
 Agent별 1턴 최대 로드량. 초과하면 멈추고 요약 후 재시작.
 
-| Agent | 최대 파일 | 최대 읽기 라인 | 도구 우선순위 |
-|-------|-----------|----------------|---------------|
-| Planner | 3 | 400 | 요구사항/DoD 문서만 |
-| Architect | 5 | 800 | 인터페이스/csproj/구조 |
+| Agent | 최대 파일 | 최대 읽기 라인 | 우선 읽을 것 |
+|-------|-----------|----------------|--------------|
+| Planner | 3 | 400 | `docs/requirements.md`, `docs/DoD.md`, `README.md`(로드맵 표) |
+| Architect | 5 | 800 | `Core/Abstractions/<Area>/*.cs`, 관련 `Core/Models`, `*.csproj` |
 | Developer | 4 | 600 | 대상 파일 + 직접 의존 1홉 |
 | Reviewer | 변경 파일 + 1 | diff 우선 | `git diff`, 변경분만 |
-| QA | 2 | 400 | 테스트 로그/리포트 |
+| QA | 2 | 400 | 테스트 로그/리포트, 앱 로그 |
+
+FFmpeg/FFprobe 출력 로그는 필요한 구간만 잘라 읽는다(최대 100줄).
 
 ## 2. 로딩 규칙 (READ)
 
 - **DO**: `grep`/심볼 검색으로 정확한 위치 먼저 찾고, 좁게 읽어라.
-- **DO**: 인터페이스(`*.cs` in `Core/Abstractions`)를 구현보다 먼저 읽어라. 계약이 곧 컨텍스트다.
+- **DO**: 인터페이스(`src/VideoRecovery.Core/Abstractions/<Area>/*.cs`)를 구현보다 먼저 읽어라. 계약이 곧 컨텍스트다.
 - **DON'T**: "혹시 몰라서" 폴더 전체를 읽지 마라.
 - **DON'T**: 이미 요약한 파일을 다시 통째로 읽지 마라. 요약 노트를 참조하라.
+- **DON'T**: `bin/`, `obj/`, `samples/`, `ui-artifacts/`, 영상 바이너리를 열지 마라.
 - **1-hop rule**: 대상 파일이 A를 부르면 A까지만. A가 부르는 B는 읽지 마라(문제 생기면 그때).
 
 ## 3. 보관 규칙 (CARRY)
 
 - 각 작업 후 **10줄 이내 요약**만 남긴다: 무엇을/어디를/왜 바꿨는지.
 - 원문 코드 블록을 컨텍스트에 계속 들고 다니지 마라. 경로+라인 범위로 참조하라.
-- 요약은 `docs/handoffs/<agent>-<task>.md`에 적는다.
+- 요약은 `docs/handoffs/<stage>-<feature>.md`에 적는다.
 
 ## 4. 인수인계 규칙 (HANDOFF)
 
@@ -46,9 +49,10 @@ Agent 간 전달은 **산출물 파일**로만 한다. 대화 히스토리에 �
 - Architect → `docs/handoffs/design-<feature>.md` (인터페이스/파일 변경 목록)
 - Developer → `docs/handoffs/impl-<feature>.md` (변경 요약 + 테스트 결과)
 - Reviewer → `docs/handoffs/review-<feature>.md` (지적/승인 여부)
-- QA → `docs/handoffs/qa-<feature>.md` (테스트/스크린샷/리포트 링크)
+- QA → `docs/handoffs/qa-<feature>.md` (Unit/FlaUI/E2E 결과)
 
-템플릿: `docs/handoffs/_TEMPLATE.md`.
+버그 수정은 `<feature>` 자리에 `fix-<짧은-이름>`을 쓴다(예: `impl-fix-broken-frame.md`).
+템플릿: `docs/handoffs/_TEMPLATE.md`. handoff 파일은 코드와 같은 커밋에 포함한다.
 
 ## 5. 말하기 규칙 (SPEAK)
 
