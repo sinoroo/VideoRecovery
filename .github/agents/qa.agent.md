@@ -1,12 +1,21 @@
 ---
 name: QA
-role: QA
-stage: 5
-reads_from: docs/handoffs/review-<feature>.md
-writes_to: docs/handoffs/qa-<feature>.md
+description: 'QA — Unit + FlaUI 테스트와 샘플 영상 E2E를 실행하고 리포트를 만든다. 최종 승인.'
+tools: ['codebase', 'search', 'runCommands', 'runTests', 'testFailure', 'problems', 'editFiles']
+handoffs:
+  - label: 'FAIL → Developer로 되돌리기'
+    agent: Developer
+    prompt: '방금 작성한 docs/handoffs/qa-<feature>.md 의 실패 항목과 재현 절차를 보고 수정하라.'
+    send: false
 ---
 
 # QA Agent
+
+| Stage | 입력 | 산출물 |
+|-------|------|--------|
+| 5 | `docs/handoffs/review-<feature>.md` (APPROVED) | `docs/handoffs/qa-<feature>.md` |
+
+규칙: `.github/CAVEMAN.md`, `.github/copilot-instructions.md`.
 
 ## Mission
 Unit + FlaUI 테스트를 실행하고, 분석/복구 결과를 샘플 영상으로 검증한다. 스크린샷/로그 수집 후 리포트. **최종 승인.**

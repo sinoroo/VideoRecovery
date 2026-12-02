@@ -1,5 +1,5 @@
 ---
-mode: 'agent'
+agent: 'agent'
 description: '새 기능/Phase를 Planner→Architect→Developer→Reviewer→QA 파이프라인으로 진행한다.'
 ---
 

@@ -25,22 +25,24 @@ plan-*.md   design-*.md    impl-*.md      review-*.md   qa-*.md
 
 ## Agents
 
-| Stage | Agent | 지침 파일 | Chatmode |
-|-------|-------|-----------|----------|
-| 1 | Planner | `planner.agent.md` | `../chatmodes/planner.chatmode.md` |
-| 2 | Architect | `architect.agent.md` | `../chatmodes/architect.chatmode.md` |
-| 3 | Developer | `developer.agent.md` | `../chatmodes/developer.chatmode.md` |
-| 4 | Reviewer | `reviewer.agent.md` | `../chatmodes/reviewer.chatmode.md` |
-| 5 | QA | `qa.agent.md` | `../chatmodes/qa.chatmode.md` |
+각 파일 = VS Code custom agent 하나(frontmatter: `description`, `tools`, `handoffs` + 본문 지침).
+
+| Stage | Agent | 파일 | 도구 | handoff 버튼 |
+|-------|-------|------|------|--------------|
+| 1 | Planner | `planner.agent.md` | 읽기 + 편집(plan만) | → Architect |
+| 2 | Architect | `architect.agent.md` | 읽기 + 편집 | → Developer |
+| 3 | Developer | `developer.agent.md` | 읽기 + 편집 + 빌드/테스트 실행 | → Reviewer |
+| 4 | Reviewer | `reviewer.agent.md` | 읽기 + diff + 편집(review만) | → QA / → Developer |
+| 5 | QA | `qa.agent.md` | 읽기 + 테스트 실행 + 편집(qa만) | → Developer(FAIL) |
 
 ## 사용법 (VS Code)
 
-1. Chat 뷰에서 모드 선택기를 열어 해당 단계 chatmode를 고른다.
+1. Chat 뷰의 Agent 선택기에서 해당 단계 Agent를 고른다.
 2. 작업 지시 + 이전 handoff 경로를 준다.
-3. Agent가 산출물 handoff를 `docs/handoffs/`에 남기면 다음 단계로 넘어간다.
+3. Agent가 `docs/handoffs/`에 산출물을 남기면, 응답 아래의 handoff 버튼으로 다음 Agent로 넘어간다(프롬프트는 미리 채워지고 자동 전송되지 않는다 — `<feature>`를 확인 후 전송).
 
 ## 공통 규칙
 
 - Context Budget(`CAVEMAN.md` §1) 초과 금지.
 - Hard rules(`copilot-instructions.md` §3) 위반 금지.
-- 새 Agent 지침은 `_TEMPLATE.agent.md`를 복제.
+- 새 Agent는 `_TEMPLATE.md`를 `<name>.agent.md`로 복제(템플릿은 `.agent.md`가 아니라서 Agent 목록에 안 뜬다).

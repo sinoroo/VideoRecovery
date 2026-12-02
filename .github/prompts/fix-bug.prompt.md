@@ -1,5 +1,5 @@
 ---
-mode: 'agent'
+agent: 'agent'
 description: '버그를 재현 테스트 → 수정 → 리뷰 → QA 단축 경로로 처리한다.'
 ---
 

@@ -48,7 +48,7 @@
 
 ## 5. Multi-Agent harness
 
-역할별 지침은 `.github/agents/*.agent.md`, 대화 모드는 `.github/chatmodes/*.chatmode.md`.
+역할별 Agent는 `.github/agents/*.agent.md` (VS Code custom agent: 지침 + 도구 + 다음 단계 handoff 버튼).
 컨텍스트 최소화 규칙은 `.github/CAVEMAN.md`를 **항상** 준수한다.
 
 - 신규 기능 / Phase 진행: Planner → Architect → Developer → Reviewer → QA (`.github/prompts/new-feature.prompt.md`).
